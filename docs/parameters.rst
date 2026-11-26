@@ -245,6 +245,10 @@ GW simulations
    * - ``forecast_save_samples``
      - ``False``
      - Whether to save the ``(Dl, lat, lon)`` samples of every event.
+   * - ``save_host_maps``
+     - ``False``
+     - Whether to save the count maps of the GW hosts, ``hosts_map{k}.npy``, next to the GW
+       count maps. They are not used by the pipeline and take as much space as the GW maps.
    * - ``lvk_maps``
      - required (LVK GWs)
      - LVK sky maps, relative to ``storage``.

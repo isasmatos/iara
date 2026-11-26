@@ -42,6 +42,7 @@ DEFAULTS = {
     "forecast_sel_smoothing_deg": 10.0,
     "forecast_err_nside": 4,
     "forecast_save_samples": False,
+    "save_host_maps": False,    # save the GW host count maps hosts_map{k}.npy
 
     # Cls
     "galaxy_map_type": "contrast",

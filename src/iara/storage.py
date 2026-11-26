@@ -54,7 +54,10 @@ def estimate_storage(params):
 
     if params["simulate_gws"]:
         if params["forecast"]:
-            rows.append(("GW simulations", 2*N_sim*2*map_size, maps(2) + " (GW counts and hosts)"))
+            if params["save_host_maps"]:
+                rows.append(("GW simulations", 2*N_sim*2*map_size, maps(2) + " (GW counts and hosts)"))
+            else:
+                rows.append(("GW simulations", 2*N_sim*map_size, maps(1)))
             if params.get("forecast_save_samples"):
                 notes.append("the samples of every event (forecast_save_samples: True) are not included")
         else:

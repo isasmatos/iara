@@ -28,6 +28,7 @@ include_lensing and the fiducial cosmology):
     "forecast_sel_smoothing_deg": 10.0  # Gaussian smoothing of the selection maps [deg]
     "forecast_err_nside": 4             # max nside of the sky pixels used to assign errors
     "forecast_save_samples": False      # save the (Dl, lat, lon) samples of every event
+    "save_host_maps": False             # save the host count maps {bdir}[_rand]/hosts_map{k}.npy
 
 All of them except "detector_forecast" are optional and default to the values above.
 '''
@@ -312,6 +313,7 @@ class gw_forecast(object):
         self.err_nside = params['forecast_err_nside']
         self.lensing = params['include_lensing']
         self.save_samples = params['forecast_save_samples']
+        self.save_host_maps = params['save_host_maps']
 
         # Simulation set up
         self.nside = params['nside']
@@ -611,7 +613,7 @@ class gw_forecast(object):
             gal_count_map = np.load(f'{self.gdir}/gal_count_map{k+1}.npy')
             kappas = self._load_kappa(k+1) if self.lensing == True else [None]*self.Nbins
 
-            hosts_map = np.zeros((self.Nbins, npix))
+            hosts_map = np.zeros((self.Nbins, npix)) if self.save_host_maps else None
             bbh_count_map = np.zeros((self.Nbins, npix))
 
             for i in range(self.Nbins):
@@ -624,8 +626,9 @@ class gw_forecast(object):
                 Bh_pix = bbh_sky(gal_count_map[i], self.sel_maps[self.thin2thick[i]],
                                  self.Nbh_bincounts[i], self.nside, self.rng)
 
-                unique, counts = np.unique(Bh_pix, return_counts=True)
-                hosts_map[i, unique] = counts
+                if self.save_host_maps:
+                    unique, counts = np.unique(Bh_pix, return_counts=True)
+                    hosts_map[i, unique] = counts
 
                 # Add errors & get samples
                 samples_list = self._observe(i, Bh_pix, kappas[i])
@@ -633,7 +636,8 @@ class gw_forecast(object):
                 bbh_count_map += get_sky_map_all_sources(samples_list, self.nside, self.dl_bins)
 
             os.makedirs(f'{self.bdir}', exist_ok=True)
-            np.save(f'{self.bdir}/hosts_map{k+1}', hosts_map)
+            if self.save_host_maps:
+                np.save(f'{self.bdir}/hosts_map{k+1}', hosts_map)
 
             np.save(f'{self.bdir}/bbh_count_map{k+1}', bbh_count_map)
 
