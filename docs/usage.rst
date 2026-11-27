@@ -73,7 +73,7 @@ With ``--run``, the input file is a path relative to the folder you run from,
 or an absolute path. If no such file exists, IARA looks for a file of that name
 in the ``inputs`` folder.
 
-The older form still works:
+This form also works:
 
 .. code-block:: bash
 
