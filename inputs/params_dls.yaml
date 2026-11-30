@@ -71,7 +71,7 @@
 # Parameters of the MCMC
 "chains_path" : "/desi_legacy_project/chains/blue_forecast_new5_10k_sims.h5" # path of the chains files relative to storage
 "coarse_bin" : 1 # Use bins X times larger in the likelihood analysis
-"cut_bins": [3,40,40] # number of bins to remove at low D, high D, and high z
+"cut_bins": [3,40,0,40] # number of bins to remove at low D, high D, low z, and high z
 "lbins": [2, 17] #30 # min and max ell bin for the likelihood analysis
 "cls_theory_dir": "/desi_legacy_project/cls_blue9" # Path to theory cls
 "cls_data_dir": "/desi_legacy_project/cls_blue9/Cl_gb_mean.npy" # data cls (path+filename or just path if filname is cl_g_data.npy)

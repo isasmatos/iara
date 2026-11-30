@@ -75,8 +75,10 @@ class global_parameters(object):
         # 2) Binning of likelihood: each likelihood bin combines coarse_bin consecutive simulation bins
         #    (the last one takes the remaining bins if Nbins is not a multiple of coarse_bin),
         #    both for galaxies (redshift) and GWs (fiducial luminosity distance). See aggregation_matrix.
-        self.cuts = params['cut_bins'] # cuts in likelihood bins
-        self.lower_cut, self.upper_cut, self.z_cut = self.cuts
+        self.cuts = params['cut_bins'] # cuts in likelihood bins: [low D, high D, low z, high z]
+        if len(self.cuts) != 4:
+            raise ValueError(f"cut_bins must have 4 entries [low D, high D, low z, high z], not {self.cuts}")
+        self.lower_cut, self.upper_cut, self.z_low_cut, self.z_cut = self.cuts
         self.coarse_bin = params['coarse_bin'] or 1
         if int(self.coarse_bin) != self.coarse_bin or self.coarse_bin < 1:
             raise ValueError(f"coarse_bin must be a positive integer, not {self.coarse_bin}")
@@ -92,7 +94,7 @@ class global_parameters(object):
         self.gal_zs2 = self.zb[edges_idx]
         self.gal_bins = len(self.gal_zs2)-1 # number of galaxy bins before cutting
         self.bh_bins = len(self.gal_zs2)-1 # number of bbh bins before cutting
-        self.gbins = self.gal_bins-self.z_cut
+        self.gbins = self.gal_bins-self.z_low_cut-self.z_cut
         self.bbins = self.bh_bins-self.upper_cut-self.lower_cut
         if self.gbins < 1 or self.bbins < 1:
             raise ValueError(f"cut_bins = {self.cuts} removes all of the {self.gal_bins} likelihood bins")
@@ -168,7 +170,7 @@ class global_parameters(object):
         if params['fsky'] is not None:
             self.f_sky = float(params['fsky'])
         else:
-            used = np.flatnonzero(self.thin_to_coarse < self.gbins)
+            used = np.flatnonzero((self.thin_to_coarse >= self.z_low_cut) & (self.thin_to_coarse < self.z_low_cut+self.gbins))
             self.f_sky = float(np.mean(gmask_bins[used]))
         if not 0 < self.f_sky <= 1:
             raise ValueError(f"The sky fraction must be in (0, 1], not {self.f_sky}")
@@ -202,10 +204,7 @@ class global_parameters(object):
         # effective bins of galaxies
         bins_g = np.linspace(self.zmin, self.zmax, self.gal_bins+1)
         bins_g_mean = (bins_g[1:]+bins_g[:-1])/2
-        if self.z_cut > 0:
-            bins_g_mean = bins_g_mean[:-self.z_cut]
-        else:
-            bins_g_mean = bins_g_mean
+        bins_g_mean = bins_g_mean[self.z_low_cut:self.z_low_cut+self.gbins]
 
         # Let's find the value of H0 for each bin with fixed OM=0.3   
         H0_bins = np.zeros((self.gbins, self.bbins))
@@ -225,11 +224,12 @@ class global_parameters(object):
         Excludes bins we don't want & apply H0 prior mask to Cl_gb."""
         
         full_cl = np.zeros((self.lb_idx_max-self.lb_idx_min, self.gbins+self.bbins, self.gbins+self.bbins), dtype='float32')
-        full_cl[:, :self.gbins, :self.gbins] = cl_gg[self.lb_idx_min:self.lb_idx_max,:self.gbins,:self.gbins]
+        z_idx = slice(self.z_low_cut, self.z_low_cut+self.gbins) # galaxy bins after cuts
+        full_cl[:, :self.gbins, :self.gbins] = cl_gg[self.lb_idx_min:self.lb_idx_max,z_idx,z_idx]
         full_cl[:, self.gbins:, self.gbins:] = cl_bb[self.lb_idx_min:self.lb_idx_max,self.lower_cut:self.bbins+self.lower_cut,self.lower_cut:self.bbins+self.lower_cut]
         #cl_bb[:,self.lower_cut:self.bbins-self.upper_cut,self.lower_cut:self.bbins-self.upper_cut]
-        full_cl[:, :self.gbins, self.gbins:] = cl_gb[self.lb_idx_min:self.lb_idx_max,:self.gbins,self.lower_cut:self.bbins+self.lower_cut]#cl_gb[:,:self.gbins,self.lower_cut:self.bbins-self.upper_cut])
-        full_cl[:, self.gbins:, :self.gbins] = np.transpose(cl_gb[self.lb_idx_min:self.lb_idx_max,:self.gbins,self.lower_cut:self.bbins+self.lower_cut], (0, 2, 1))
+        full_cl[:, :self.gbins, self.gbins:] = cl_gb[self.lb_idx_min:self.lb_idx_max,z_idx,self.lower_cut:self.bbins+self.lower_cut]#cl_gb[:,:self.gbins,self.lower_cut:self.bbins-self.upper_cut])
+        full_cl[:, self.gbins:, :self.gbins] = np.transpose(cl_gb[self.lb_idx_min:self.lb_idx_max,z_idx,self.lower_cut:self.bbins+self.lower_cut], (0, 2, 1))
 
         return full_cl
     
@@ -290,7 +290,7 @@ class likelihood_real_data(object):
             print("Reusing inverse covariance matrix from file")
             self.inv_cov = np.load(f'{self.params.cls_th_dir}/inv_cov.npy')
         else:
-            cuts_idx_z = np.r_[:self.params.gbins]
+            cuts_idx_z = np.r_[self.params.z_low_cut:self.params.z_low_cut+self.params.gbins]
             cuts_idx_dl = np.r_[self.params.lower_cut:self.params.bh_bins-self.params.upper_cut]
             cov_cut = self.cov[np.ix_(np.arange(self.cov.shape[0]),cuts_idx_z,cuts_idx_dl,np.arange(self.cov.shape[0]),cuts_idx_z,cuts_idx_dl)]
             self.inv_cov = samp_cov.compute_inv_cov(cov_cut, self.Nsim_eff)
@@ -307,9 +307,7 @@ class likelihood_real_data(object):
         # Cuts in distance and redshift
         Nbins = Cl_gb_theory.shape[1] # Redefining number of bins after rebinning
         
-        cuts = np.zeros(4, dtype='int')
-        cuts[[0,1,3]] = self.params.cuts
-        cuts[2] = 0 # no cut at low z now, but data likelihood is adapted to that
+        cuts = np.array(self.params.cuts, dtype='int') # [low D, high D, low z, high z]
         cuts_idx_z = np.r_[cuts[2]:Nbins-cuts[3]]
         #cuts_idx_dl = np.r_[cuts[0]:self.cuts_bs[0], self.cuts_bs[1]:Nbins-cuts[1]] # for removing intermediate bins
         cuts_idx_dl = np.r_[cuts[0]:Nbins-cuts[1]]
@@ -906,8 +904,8 @@ class cl_data(object):
         Cl_data = Cl_data_full
             
         # Masking data Cl_bb and Cl_gg components since we don't want to use them as data
-        Cl_data[:,:self.params.gal_bins-self.params.z_cut,:self.params.gal_bins-self.params.z_cut]=0
-        Cl_data[:,self.params.gal_bins-self.params.z_cut:,self.params.gal_bins-self.params.z_cut:]=0
+        Cl_data[:,:self.params.gbins,:self.params.gbins]=0
+        Cl_data[:,self.params.gbins:,self.params.gbins:]=0
         
         return Cl_data #[self.params.lb_idx_min:self.params.lb_idx_max]      
 

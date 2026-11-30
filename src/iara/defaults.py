@@ -48,7 +48,7 @@ DEFAULTS = {
     "galaxy_map_type": "contrast",
 
     # Likelihood
-    "cut_bins": [0, 0, 0],
+    "cut_bins": [0, 0, 0, 0],
     "coarse_bin": 1,
     "covariance_type": None,    # None = "Fisher" for forecasts, "sample" otherwise
     "fsky": None,               # None = sky fraction of the galaxy mask

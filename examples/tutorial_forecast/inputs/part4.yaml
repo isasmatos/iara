@@ -40,7 +40,7 @@
 
 # Likelihood
 "forecast" : True # forecast: Fisher covariance, with f_sky from the galaxy mask
-"cut_bins": [0, 0, 0] # number of likelihood bins removed: [low distance, high distance, high redshift]
+"cut_bins": [0, 0, 0, 0] # number of likelihood bins removed: [low distance, high distance, low redshift, high redshift]
 "lbins": [1, 30] # first and last+1 multipole bands used (bands of size bs from ell = 2)
 "coarse_bin": 1 # number of simulation bins combined in each likelihood bin (default = 1)
 # MCMC

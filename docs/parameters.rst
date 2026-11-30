@@ -311,8 +311,8 @@ Likelihood and MCMC
      - Number of simulation bins combined into each likelihood bin. GW counts are summed; galaxy density
        contrasts are averaged with the number of galaxies of each bin as weights, and counts are summed.
    * - ``cut_bins``
-     - ``[0, 0, 0]``
-     - Number of likelihood bins to remove at ``[low distance, high distance, high redshift]``.
+     - ``[0, 0, 0, 0]``
+     - Number of likelihood bins to remove at ``[low distance, high distance, low redshift, high redshift]``.
    * - ``priors``
      - required
      - A dictionary of uniform priors with "parameter name": ``[min, max]``. The parameters that can be

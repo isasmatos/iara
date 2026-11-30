@@ -57,7 +57,7 @@
 "cls_theory_dir": "/script_output/cls" # mean Cls used as theory (relative to storage)
 "cls_data_dir": "/script_output/cls" # mean Cls used as data (relative to storage)
 "galaxy_map_type": "contrast" # galaxy maps used in the Cls: "contrast" or "counts"
-"cut_bins": [0, 0, 0] # number of likelihood bins removed: [low distance, high distance, high redshift]
+"cut_bins": [0, 0, 0, 0] # number of likelihood bins removed: [low distance, high distance, low redshift, high redshift]
 "coarse_bin": 1 # number of simulation bins combined in each likelihood bin
 "lbins": [1, 20] # first and last+1 multipole bands used (bands of size bs from ell = 2)
 "priors": # uniform priors; parameters not listed are fixed at their fiducial values (w0 = -1, wa = 0 by default)
