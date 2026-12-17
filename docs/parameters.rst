@@ -330,5 +330,5 @@ Likelihood and MCMC
      - Number of walkers (at least twice the number of varied parameters).
 
 The number of galaxies in each redshift bin, used to combine and move the galaxy bins, is the mean over
-the ``N_sim`` galaxy simulations (``gdir``, or ``gdir`` + ``_obs`` with a selection function), inside the
-galaxy mask.
+up to 100 of the ``N_sim`` galaxy simulations (``gdir``, or ``gdir`` + ``_obs`` with a selection function),
+inside the galaxy mask. It is computed when first needed, not when ``global_parameters`` is initialized.

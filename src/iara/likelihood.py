@@ -10,6 +10,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pymaster as nmt
 import os
+from functools import cached_property
 import camb
 from matplotlib import rcParams
 import warnings
@@ -22,6 +23,9 @@ rcParams['mathtext.fontset'] = 'stix'
 
 plt.rc('text', usetex=False)
 plt.rc('font', family='serif')
+
+
+N_MAPS_NG = 100 # maximum number of galaxy simulations averaged to get the number of galaxies per bin
 
 
 class global_parameters(object):
@@ -146,23 +150,11 @@ class global_parameters(object):
         gmask = galaxy_mask(params, self.Nbins)
         gmask_bins = np.broadcast_to(gmask, (self.Nbins, gmask.shape[-1])) if gmask.ndim == 1 else gmask[:self.Nbins]
 
-        # Number of galaxies in each simulation bin, averaged over the galaxy simulations used in the Cls
-        # (the observed maps, {gdir}_obs, if a selection function is applied). As in pseudo_cls.py, it is
-        # the mean count per pixel inside the mask of the bin (times npix), so it gives the relative weight
-        # of each bin in the galaxy density contrast of a merged bin.
-        gdir = f'{self.storage}{params["gdir"]}'
+        # Used to compute the number of galaxies per bin, self.ng, when it is first needed (see below)
+        self.gmask_bins = gmask_bins
+        self.gal_maps_dir = f'{self.storage}{params["gdir"]}'
         if params['completeness'] is not None or params['Nphotoz'] is not None:
-            gdir += '_obs'
-        ng_sims = []
-        for k in range(self.N_sim):
-            if os.path.isfile(f'{gdir}/gal_count_map{k+1}.npy'):
-                g_map = np.load(f'{gdir}/gal_count_map{k+1}.npy')[:self.Nbins]
-                area = np.sum(gmask_bins, axis=1)
-                ng_sims.append(np.divide(np.sum(g_map*gmask_bins, axis=1), area, out=np.zeros(self.Nbins), where=area > 0)*gmask_bins.shape[1])
-        if not ng_sims:
-            raise FileNotFoundError(f"No galaxy count maps gal_count_map{{k}}.npy in {gdir}, needed for the number of galaxies per bin")
-        self.ng = np.mean(ng_sims, axis=0)
-        print(f"Number of galaxies per bin: mean over {len(ng_sims)} simulations in {gdir}")
+            self.gal_maps_dir += '_obs' # with photo-z uncertainties or selection function applied
 
         # Sky fraction of the Fisher (Gaussian) covariance, which reduces the number of modes. By default it
         # is the observed fraction of the galaxy mask; for a redshift-dependent mask, an effective value:
@@ -174,6 +166,30 @@ class global_parameters(object):
             self.f_sky = float(np.mean(gmask_bins[used]))
         if not 0 < self.f_sky <= 1:
             raise ValueError(f"The sky fraction must be in (0, 1], not {self.f_sky}")
+
+
+    @cached_property
+    def ng(self):
+        """Number of galaxies in each simulation bin, averaged over up to N_MAPS_NG of the galaxy
+        simulations used in the Cls (the observed maps, {gdir}_obs, if a selection function is applied).
+
+        As in pseudo_cls.py, it is the mean count per pixel inside the mask of the bin (times npix), so it
+        gives the relative weight of each bin in the galaxy density contrast of a merged bin. It is computed
+        when first used and then kept, since reading the maps can be slow."""
+
+        ng_sims = []
+        for k in range(self.N_sim):
+            if len(ng_sims) == N_MAPS_NG:
+                break
+            if os.path.isfile(f'{self.gal_maps_dir}/gal_count_map{k+1}.npy'):
+                g_map = np.load(f'{self.gal_maps_dir}/gal_count_map{k+1}.npy')[:self.Nbins]
+                area = np.sum(self.gmask_bins, axis=1)
+                ng_sims.append(np.divide(np.sum(g_map*self.gmask_bins, axis=1), area, out=np.zeros(self.Nbins), where=area > 0)*self.gmask_bins.shape[1])
+        if not ng_sims:
+            raise FileNotFoundError(f"No galaxy count maps gal_count_map{{k}}.npy in {self.gal_maps_dir}, needed for the number of galaxies per bin")
+        print(f"Number of galaxies per bin: mean over {len(ng_sims)} simulations in {self.gal_maps_dir}")
+
+        return np.mean(ng_sims, axis=0)
 
 
     def mask_h0_prior(self, cl_gb, h0min=None, h0max=None):
